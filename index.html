@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pokédex</title>
+  <style>
+    :root {
+      --bg1: #fbc2eb;
+      --bg2: #a6c1ee;
+      --card-bg: #fff; 
+      --accent: #ff69b4;
+      --text: #444;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: "Poppins", "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 20px;
+    }
+
+    header {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      color: white;
+      margin-bottom: 18px;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      margin: 0;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .controles {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .buscador {
+      padding: 10px 14px;
+      border-radius: 20px;
+      border: none;
+      font-size: 14px;
+      min-width: 220px;
+      outline: none;
+      background: #fff;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    }
+
+    .por-pagina {
+      padding: 10px 14px;
+      border-radius: 20px;
+      border: none;
+      font-size: 14px;
+      background: #fff;
+      color: #444;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    }
+
+    main {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 18px;
+      border-radius: 16px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    }
+
+    .cuadricula {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+
+    .tarjeta {
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+      transition: transform .15s ease, box-shadow .15s ease;
+      border: 2px solid #ffe4f2;
+    }
+
+    .tarjeta:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 14px 30px rgba(255,105,180,0.3);
+    }
+
+    .imagen-pokemon {
+      width: 100px;
+      height: 100px;
+      object-fit: contain;
+      border-radius: 50%;
+      background: #ffe4f2;
+      padding: 8px;
+      transition: transform .2s;
+    }
+
+    .imagen-pokemon:hover {
+      transform: scale(1.1) rotate(3deg);
+    }
+
+    .nombre-pokemon {
+      font-weight: 600;
+      text-transform: capitalize;
+      font-size: 1rem;
+      color: #ff69b4;
+    }
+
+    .etiqueta-id {
+      font-size: 12px;
+      color: #777;
+    }
+
+    .paginacion {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .boton {
+      background: var(--accent);
+      border: none;
+      color: white;
+      padding: 10px 16px;
+      font-weight: 600;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.1s ease;
+      box-shadow: 0 4px 10px rgba(255,105,180,0.4);
+    }
+
+    .boton:hover {
+      background: #ff85c1;
+      transform: scale(1.05);
+    }
+
+    .boton:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .informacion {
+      text-align: center;
+      margin-top: 8px;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    @media (max-width: 520px) {
+      header { flex-direction: column; align-items: flex-start; gap: 10px; }
+      .controles { width: 100%; justify-content: space-between; }
+      .buscador { min-width: 120px; width: 60%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Pokédex</h1>
+      <div class="controles">
+        <input id="buscador" class="buscador" placeholder="Buscar por nombre..." />
+        <select id="porPagina" class="por-pagina">
+          <option value="12">12 por página</option>
+          <option value="24">24 por página</option>
+          <option value="36">36 por página</option>
+        </select>
+      </div>
+    </header>
+
+    <main>
+      <div id="estado" class="informacion">Cargando lista de Pokémon...</div>
+      <div id="cuadricula" class="cuadricula"></div>
+
+      <div class="paginacion">
+        <button class="boton" id="btnAnterior">Anterior</button>
+        <div id="infoPagina" class="informacion" style="min-width:160px;"></div>
+        <button class="boton" id="btnSiguiente">Siguiente</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE = "https://pokeapi.co/api/v2/pokemon";
+    const cuadricula = document.getElementById('cuadricula');
+    const estado = document.getElementById('estado');
+    const btnAnterior = document.getElementById('btnAnterior');
+    const btnSiguiente = document.getElementById('btnSiguiente');
+    const infoPagina = document.getElementById('infoPagina');
+    const buscador = document.getElementById('buscador');
+    const porPagina = document.getElementById('porPagina');
+
+    let offset = 0;
+    let limit = parseInt(porPagina.value, 10);
+    let totalCount = 0;
+    let pokemonesActuales = [];
+    let textoFiltro = "";
+
+    function init() {
+      porPagina.addEventListener('change', () => {
+        limit = parseInt(porPagina.value, 10);
+        offset = 0;
+        fetchAndRender();
+      });
+
+      buscador.addEventListener('input', (e) => {
+        textoFiltro = e.target.value.trim().toLowerCase();
+        renderizarCuadricula();
+      });
+
+      btnAnterior.addEventListener('click', () => {
+        if (offset - limit >= 0) {
+          offset -= limit;
+          fetchAndRender();
+          window.scrollTo({top:0, behavior:'smooth'});
+        }
+      });
+
+      btnSiguiente.addEventListener('click', () => {
+        if (offset + limit < totalCount) {
+          offset += limit;
+          fetchAndRender();
+          window.scrollTo({top:0, behavior:'smooth'});
+        }
+      });
+
+      fetchAndRender();
+    }
+
+    async function fetchAndRender() {
+      setEstado('Cargando Pokémon...');
+      cuadricula.innerHTML = '';
+      try {
+        const listResp = await fetch(`${API_BASE}?offset=${offset}&limit=${limit}`);
+        const listData = await listResp.json();
+        totalCount = listData.count;
+
+        const detailPromises = listData.results.map(r => fetch(r.url).then(res => res.json()));
+        const detalles = await Promise.all(detailPromises);
+
+        pokemonesActuales = detalles.map(d => {
+          const img = d.sprites?.other?.['official-artwork']?.front_default || d.sprites?.front_default || '';
+          return { id: d.id, name: d.name, img };
+        });
+
+        renderizarCuadricula();
+        actualizarPaginacion();
+        setEstado('');
+      } catch (err) {
+        console.error(err);
+        setEstado('Error al cargar los Pokémon');
+      }
+    }
+
+    function renderizarCuadricula() {
+      cuadricula.innerHTML = '';
+      const filtrados = pokemonesActuales.filter(p => p.name.includes(textoFiltro));
+      if (filtrados.length === 0) {
+        cuadricula.innerHTML = `<div class="informacion" style="width:100%;">No se encontraron Pokémon.</div>`;
+        return;
+      }
+      filtrados.forEach(p => {
+        const tarjeta = document.createElement('div');
+        tarjeta.className = 'tarjeta';
+
+        const img = document.createElement('img');
+        img.className = 'imagen-pokemon';
+        img.src = p.img;
+        img.alt = p.name;
+        img.loading = 'lazy';
+        if (p.img) {
+          img.addEventListener('click', () => {
+            window.open(p.img, '_blank', 'noopener,noreferrer');
+          });
+        }
+
+        const nombre = document.createElement('div');
+        nombre.className = 'nombre-pokemon';
+        nombre.textContent = p.name;
+
+        const etiquetaId = document.createElement('div');
+        etiquetaId.className = 'etiqueta-id';
+        etiquetaId.textContent = `#${String(p.id).padStart(3,'0')}`;
+
+        tarjeta.appendChild(img);
+        tarjeta.appendChild(nombre);
+        tarjeta.appendChild(etiquetaId);
+        cuadricula.appendChild(tarjeta);
+      });
+    }
+
+    function actualizarPaginacion() {
+      const paginaActual = Math.floor(offset / limit) + 1;
+      const totalPaginas = Math.ceil(totalCount / limit);
+      infoPagina.textContent = `Página ${paginaActual} de ${totalPaginas}`;
+      btnAnterior.disabled = offset === 0;
+      btnSiguiente.disabled = (offset + limit) >= totalCount;
+    }
+
+    function setEstado(msg) {
+      estado.textContent = msg;
+    }
+
+    init();
+  </script>
+</body>
+</html>
